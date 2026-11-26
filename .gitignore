@@ -1,0 +1,23 @@
+.env
+.env.*
+!.env.example
+backups/
+*.sql
+!database/init.sql
+*.pem
+*.key
+*.log
+.idea/
+
+# Configuracion local de AWS
+docs/security-group-id.txt
+
+# Evidencias pendientes de revision
+evidencias/
+
+# Credenciales y respaldos
+*.dump
+*.ppk
+credentials
+.aws/
+.ssh/

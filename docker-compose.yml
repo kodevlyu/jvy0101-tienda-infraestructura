@@ -1,0 +1,90 @@
+services:
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ms_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requerida}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - tienda
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ms_user -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ms-productos:
+    image: ms-productos:1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/catalogo_db
+      SPRING_DATASOURCE_USERNAME: ms_user
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - tienda
+
+  ms-pagos:
+    image: ms-pagos:1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pagos_db
+      SPRING_DATASOURCE_USERNAME: ms_user
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - tienda
+
+  ms-pedidos:
+    image: ms-pedidos:1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pedidos_db
+      SPRING_DATASOURCE_USERNAME: ms_user
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      PAGOS_URL: http://ms-pagos:8084
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ms-pagos:
+        condition: service_started
+    networks:
+      - tienda
+
+  ms-usuarios:
+    image: ms-usuarios:1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8086:8086"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/usuarios_db
+      SPRING_DATASOURCE_USERNAME: ms_user
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - tienda
+
+networks:
+  tienda:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    external: true
+    name: 066fdd9db5ac78c12342fd965220ec99eb26387ea15eb3c933db488a72c87fbd
