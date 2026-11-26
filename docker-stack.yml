@@ -1,0 +1,143 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ms_user
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_DB: postgres
+    secrets:
+      - source: tienda_db_password
+        target: db_password
+    configs:
+      - source: init_db
+        target: /docker-entrypoint-initdb.d/01-init.sql
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - tienda
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ms_user -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+      resources:
+        limits:
+          memory: 768M
+
+  ms-productos:
+    image: ${REGISTRY}/ms-productos:${IMAGE_TAG}
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/catalogo_db
+      SPRING_DATASOURCE_USERNAME: ms_user
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx384m"
+    secrets:
+      - source: tienda_db_password
+        target: spring.datasource.password
+    networks:
+      - tienda
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+      resources:
+        limits:
+          memory: 768M
+
+  ms-pagos:
+    image: ${REGISTRY}/ms-pagos:${IMAGE_TAG}
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pagos_db
+      SPRING_DATASOURCE_USERNAME: ms_user
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx384m"
+    secrets:
+      - source: tienda_db_password
+        target: spring.datasource.password
+    networks:
+      - tienda
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+      resources:
+        limits:
+          memory: 768M
+
+  ms-pedidos:
+    image: ${REGISTRY}/ms-pedidos:${IMAGE_TAG}
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pedidos_db
+      SPRING_DATASOURCE_USERNAME: ms_user
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+      PAGOS_URL: http://ms-pagos:8084
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx384m"
+    secrets:
+      - source: tienda_db_password
+        target: spring.datasource.password
+    networks:
+      - tienda
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+      resources:
+        limits:
+          memory: 768M
+
+  ms-usuarios:
+    image: ${REGISTRY}/ms-usuarios:${IMAGE_TAG}
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/usuarios_db
+      SPRING_DATASOURCE_USERNAME: ms_user
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx384m"
+    secrets:
+      - source: tienda_db_password
+        target: spring.datasource.password
+    networks:
+      - tienda
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+      resources:
+        limits:
+          memory: 768M
+
+networks:
+  tienda:
+    driver: overlay
+
+volumes:
+  postgres_data:
+
+secrets:
+  tienda_db_password:
+    external: true
+
+configs:
+  init_db:
+    file: ./database/init.sql
