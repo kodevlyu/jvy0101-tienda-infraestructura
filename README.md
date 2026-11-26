@@ -173,3 +173,75 @@ automatizadas de codigo requieren validacion adicional.
 - AWS Lambda: pendiente.
 - API Gateway: pendiente.
 - CI/CD: pendiente.
+
+## Automatizacion de servicios AWS
+
+La infraestructura incluye scripts PowerShell para
+aprovisionar y reutilizar recursos en AWS Academy.
+
+### Orden de ejecucion
+
+1. Configurar credenciales temporales de AWS Academy.
+2. Configurar el Security Group de Docker Swarm.
+3. Ejecutar provision-ec2.ps1 con el parametro -Deploy.
+4. Ejecutar configure-swarm.ps1.
+5. Ejecutar provision-sqs.ps1.
+6. Ejecutar provision-lambda.ps1.
+7. Construir y publicar las imagenes en Amazon ECR.
+8. Configurar el secreto de PostgreSQL y desplegar Docker Swarm.
+9. Ejecutar provision-api-gateway.ps1.
+10. Ejecutar las pruebas autenticadas.
+
+Los scripts reutilizan recursos existentes cuando corresponde.
+No eliminan automaticamente los recursos desplegados.
+
+### Servicios integrados
+
+- Amazon EC2: nodos manager y worker.
+- Amazon ECR: almacenamiento de imagenes Docker.
+- Amazon SQS: mensajeria asincrona.
+- AWS Lambda: procesamiento de eventos de pedidos.
+- API Gateway: punto de entrada HTTPS autenticado.
+- Lambda Proxy: acceso privado a los microservicios.
+- Amazon CloudWatch: registros de ejecucion.
+
+### Variables para Docker Stack
+
+- REGISTRY: direccion del registro Amazon ECR.
+- IMAGE_TAG: etiqueta de las imagenes base.
+- PEDIDOS_IMAGE_TAG: etiqueta de la imagen de pedidos.
+- SQS_QUEUE_URL: URL de la cola de eventos.
+
+### Pruebas realizadas
+
+- Docker Compose con cuatro microservicios y PostgreSQL.
+- Docker Swarm con un manager y un worker.
+- Escalado del microservicio productos a dos replicas.
+- Comunicacion REST entre pedidos y pagos.
+- Publicacion y consumo automatico de eventos SQS.
+- 6 pruebas unitarias del consumidor Lambda.
+- 9 pruebas unitarias de Lambda Proxy.
+- 6 endpoints autenticados mediante API Gateway.
+- Rechazo HTTP 403 de solicitudes sin autenticacion.
+- Integracion End-to-End de pedidos, pagos, SQS y Lambda.
+
+### Documentacion adicional
+
+Consultar api-gateway/README.md para conocer los endpoints,
+la autenticacion IAM y las instrucciones de pruebas.
+
+### Limitaciones
+
+La arquitectura corresponde a un entorno academico.
+Existe un unico manager y una unica instancia de PostgreSQL.
+El proxy depende de la direccion privada del manager.
+
+Los scripts fueron probados sobre recursos existentes.
+El aprovisionamiento integral desde cero no ha sido validado.
+
+Las credenciales de AWS Academy son temporales.
+No deben almacenarse en el repositorio.
+
+La mensajeria SQS puede entregar eventos duplicados.
+El consumidor registra el procesamiento, pero no implementa
+idempotencia persistente ni realiza cobros bancarios reales.
