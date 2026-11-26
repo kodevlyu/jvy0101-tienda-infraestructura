@@ -81,7 +81,7 @@ services:
           memory: 768M
 
   ms-pedidos:
-    image: ${REGISTRY}/ms-pedidos:${IMAGE_TAG}
+    image: ${REGISTRY}/ms-pedidos:${PEDIDOS_IMAGE_TAG}
     ports:
       - "8085:8085"
     environment:
@@ -89,6 +89,9 @@ services:
       SPRING_DATASOURCE_USERNAME: ms_user
       SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
       PAGOS_URL: http://ms-pagos:8084
+      SQS_ENABLED: "true"
+      AWS_REGION: us-east-1
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx384m"
     secrets:
       - source: tienda_db_password
