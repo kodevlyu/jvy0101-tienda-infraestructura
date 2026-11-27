@@ -114,7 +114,7 @@ Antes del despliegue se requiere:
 
 Ejecutar desde el Manager con las variables configuradas:
 
-    sudo --preserve-env=REGISTRY,IMAGE_TAG docker stack deploy --with-registry-auth -c docker-stack.yml tienda
+    sudo --preserve-env=REGISTRY,IMAGE_TAG,PEDIDOS_IMAGE_TAG,SQS_QUEUE_URL docker stack deploy --with-registry-auth -c docker-stack.yml tienda
 
 Consultar servicios:
 
@@ -169,10 +169,10 @@ automatizadas de codigo requieren validacion adicional.
 - Amazon ECR: implementado.
 - Docker Swarm: implementado y probado.
 - Escalabilidad horizontal: probada.
-- Amazon SQS: pendiente.
-- AWS Lambda: pendiente.
-- API Gateway: pendiente.
-- CI/CD: pendiente.
+- Amazon SQS: implementado y probado.
+- AWS Lambda: implementado y probado.
+- API Gateway: implementado y probado.
+- CI/CD: implementado y validado mediante despliegue automatico.
 
 ## Automatizacion de servicios AWS
 
@@ -245,3 +245,59 @@ No deben almacenarse en el repositorio.
 La mensajeria SQS puede entregar eventos duplicados.
 El consumidor registra el procesamiento, pero no implementa
 idempotencia persistente ni realiza cobros bancarios reales.
+
+## Despliegue continuo mediante GHCR
+
+GitHub Actions compila, ejecuta pruebas, construye las imagenes
+Docker y publica las versiones exitosas de develop en GHCR.
+
+El nodo manager de AWS utiliza systemd para detectar nuevas
+versiones cada seis minutos y desplegarlas en Docker Swarm.
+
+### Archivos de automatizacion
+
+- scripts/cd/deploy.py: deteccion y despliegue de versiones.
+- scripts/cd/provision-cloud.sh: aprovisionamiento de SQS.
+- scripts/cd/tienda-cd.service: servicio de despliegue.
+- scripts/cd/tienda-cd.timer: ejecucion periodica.
+
+### Instalacion en el nodo manager
+
+Desde el directorio que contiene los cuatro archivos:
+
+    sudo mkdir -p /opt/tienda-cd
+    sudo install -m 750 deploy.py /opt/tienda-cd/deploy.py
+    sudo install -m 750 provision-cloud.sh /opt/tienda-cd/provision-cloud.sh
+    sudo install -m 644 tienda-cd.service /etc/systemd/system/tienda-cd.service
+    sudo install -m 644 tienda-cd.timer /etc/systemd/system/tienda-cd.timer
+    sudo systemctl daemon-reload
+
+Se requiere AWS CLI, Docker Swarm, Python 3, LabRole y
+autenticacion previa en GHCR con permisos de lectura.
+
+    sudo systemctl enable --now tienda-cd.timer
+
+### Validacion
+
+    sudo systemctl list-timers --all
+    sudo journalctl -u tienda-cd.service --no-pager
+    sudo docker service ls
+
+El despliegue automatico fue validado con el commit 4d374dc
+del microservicio productos, ejecucion numero 4 de GitHub Actions.
+
+El servicio mantuvo dos replicas activas al finalizar la
+actualizacion y respondio correctamente con HTTP 200.
+
+### Consideraciones operativas
+
+- Las credenciales temporales de AWS no se almacenan en GitHub.
+- El token de lectura de GHCR debe renovarse antes de expirar.
+- El laboratorio puede detener las instancias al finalizar la sesion.
+- PostgreSQL utiliza almacenamiento persistente.
+- La politica de reinicio any permite recuperar servicios.
+- El despliegue inicial mediante ECR se conserva como alternativa.
+- No se debe redesplegar el stack inicial sobre las versiones GHCR
+  sin revisar previamente las imagenes configuradas.
+- La arquitectura no garantiza disponibilidad continua ante
+  la perdida del nodo manager o de PostgreSQL.

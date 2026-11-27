@@ -1,0 +1,11 @@
+[Unit]
+Description=Verificacion automatica de nuevas versiones
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=6min
+AccuracySec=10s
+Unit=tienda-cd.service
+
+[Install]
+WantedBy=timers.target

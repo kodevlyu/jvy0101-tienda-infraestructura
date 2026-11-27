@@ -115,7 +115,24 @@ try {
 
     } else {
 
-        Write-Host "Integracion SQS existente"
+        foreach ($mapping in $mappings.EventSourceMappings) {
+
+            if ($mapping.State -eq "Disabled") {
+
+                Invoke-Aws -Arguments @(
+                    "lambda", "update-event-source-mapping",
+                    "--uuid", $mapping.UUID,
+                    "--enabled",
+                    "--region", $Region
+                ) | Out-Null
+
+                Write-Host "Integracion SQS reactivada"
+
+            } else {
+
+                Write-Host "Integracion SQS existente: $($mapping.State)"
+            }
+        }
     }
 
     Invoke-Aws -Arguments @(
